@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>포덕 · 브라우저 백업</title>
+<style>
+body{margin:2rem auto;padding:0 1rem;max-width:32rem;font:1rem/1.6 system-ui;color:#222}
+section{border-top:1px solid #ddd;padding:1rem 0}button,input{font:inherit}button{padding:.4rem .8rem;cursor:pointer}output{display:block;margin:1rem 0} [hidden]{display:none}
+</style>
+<main>
+<a href="/my/settings">설정으로 돌아가기</a>
+<h1>브라우저 백업</h1>
+<p>이 브라우저의 포덕 프로필, 걷기 기록, 전체 XP와 글·채팅을 JSON 파일로 보관합니다. 파일에는 개인 정보가 포함될 수 있습니다.</p>
+<section><h2>현재 기록</h2><p id="current"></p><button id="save">백업 다운로드</button></section>
+<section><h2>백업 복원</h2><label>로컬 백업 파일 선택 <input id="file" type="file" accept=".json,application/json"></label>
+<div id="review" hidden><p id="preview"></p><p>복원하면 이 브라우저의 포덕 기록 전체가 선택한 백업 시점으로 교체됩니다. 다른 포덕 탭을 닫고 진행해 주세요.</p><button id="restore">이 백업으로 복원</button></div>
+<output id="message" role="status"></output></section>
+</main>
+<script type="module" src="/assets/backup.js"></script>
+</html>

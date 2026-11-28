@@ -8,3 +8,4 @@ __pycache__/
 private/
 forduck/browser-backups/
 B.forduck/browser-backups/
+forduck-browser-backup*.json
