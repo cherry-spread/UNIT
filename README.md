@@ -9,6 +9,8 @@
 | [B.forduck](B.forduck/) | 포덕 for duck | 로컬 데모, 기본 데이터, 대체 학습 영상 |
 | [A.포덕 기획서](A.%ED%8F%AC%EB%8D%95%20%EA%B8%B0%ED%9A%8D%EC%84%9C/) | 포덕 제품 기획 | PRD PDF 및 기능명세서 Markdown |
 
+포덕 디자인은 [AX ForeDuck 1.0v · 포덕](https://www.figma.com/design/X4brH49BCa02eOFuGNFkuF/?node-id=4-46)에서 편집합니다. [Figma 저장본](<A.포덕 기획서/AX ForeDuck 1.0v.fig>)에는 디자인 시스템과 375px 화면 94개가 함께 들어 있습니다.
+
 ## 공개 범위
 
 이 저장소는 공개입니다. GitHub는 저장소 단위로 공개 범위를 설정하므로 하위 폴더에 별도의 비공개 권한을 적용할 수 없습니다.
