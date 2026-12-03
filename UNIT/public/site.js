@@ -92,8 +92,17 @@ form.addEventListener('input', () => {
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (submit.disabled) return;
-  const { project, email, brief, website } = Object.fromEntries(new FormData(form));
-  if (!brief.trim()) {
+  const fields = Object.fromEntries(new FormData(form));
+  let { project, email, brief, website } = fields;
+  if (fields.category) {
+    const metadata = [['문의 유형', fields.category], ['이름', fields.contactName],
+      ['기업/단체명', fields.organization], ['연락처', fields.phone]]
+      .filter(([, value]) => value?.trim()).map(([label, value]) => `${label}: ${value}`).join('\n');
+    // Keep the existing inbox schema while including optional contact fields.
+    project = project?.trim() || fields.category;
+    brief = `${metadata}\n\n${brief}`;
+  }
+  if (!fields.brief.trim()) {
     status.textContent = '만들고 싶은 것을 입력해 주세요.';
     form.elements.brief.focus();
     return;
@@ -126,7 +135,7 @@ form.addEventListener('submit', async event => {
 
 const slides = [...document.querySelectorAll('.slide')];
 if (slides.length) {
-  const desktop = matchMedia('(min-width:768px)');
+  const desktop = matchMedia('(min-width:768px), (hover:hover) and (pointer:fine)');
   const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)');
   const showcase = document.querySelector('.showcase');
   const pauseButton = document.querySelector('.pause-slides');
@@ -212,4 +221,80 @@ if (matchMedia('(hover:hover) and (pointer:fine)').matches && !matchMedia('(pref
     });
   }, { passive:true });
   document.addEventListener('pointerout', event => { if (!event.relatedTarget) ring.style.opacity = '0'; });
+}
+
+const contactOpener = document.querySelector('.contact-open');
+const contactPanel = document.querySelector('#contact-panel');
+if (contactOpener && contactPanel) {
+  contactOpener.addEventListener('click', () => {
+    contactPanel.hidden = false;
+    contactOpener.setAttribute('aria-expanded', 'true');
+    contactPanel.scrollIntoView({ behavior:matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth', block:'start' });
+    contactPanel.querySelector('input[name=contactName]').focus({ preventScroll:true });
+  });
+  contactPanel.querySelector('.contact-close').addEventListener('click', () => {
+    contactPanel.hidden = true;
+    contactOpener.setAttribute('aria-expanded', 'false');
+    contactOpener.focus({ preventScroll:true });
+    contactOpener.scrollIntoView({ block:'center' });
+  });
+}
+
+document.querySelectorAll('.work-meta h2').forEach(heading => {
+  const label = heading.textContent;
+  heading.replaceChildren();
+  for (let i = 0; i < 6; i++) {
+    const copy = document.createElement('span');
+    copy.textContent = label;
+    if (i) copy.setAttribute('aria-hidden', 'true');
+    heading.append(copy);
+  }
+});
+
+if (!matchMedia('(prefers-reduced-motion:reduce)').matches) {
+  const revealObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.remove('reveal-pending');
+      const count = entry.target.querySelector('[data-count]');
+      if (count) {
+        const target = Number(count.dataset.count);
+        const started = performance.now();
+        const step = now => {
+          const progress = Math.min((now - started) / 1000, 1);
+          count.textContent = String(Math.round(target * (1 - (1 - progress) ** 3))).padStart(2, '0');
+          if (progress < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }
+      revealObserver.unobserve(entry.target);
+    });
+  }, { threshold:.08 });
+  document.querySelectorAll('[data-reveal]').forEach(element => {
+    element.classList.add('reveal-pending');
+    revealObserver.observe(element);
+  });
+
+  const curtain = document.createElement('div');
+  curtain.className = 'page-curtain';
+  curtain.setAttribute('aria-hidden', 'true');
+  const word = document.createElement('span');
+  word.textContent = 'unit. unit. unit.';
+  curtain.append(word);
+  document.body.append(curtain);
+  let navigating = false;
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href]');
+    if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+        link.target || link.hasAttribute('download') || link.hasAttribute('data-dialog')) return;
+    const destination = new URL(link.href, location.href);
+    if (destination.origin !== location.origin || destination.hash || destination.pathname === location.pathname ||
+        destination.pathname.startsWith('/api/') || destination.pathname === '/admin') return;
+    event.preventDefault();
+    if (navigating) return;
+    navigating = true;
+    curtain.classList.add('is-visible');
+    setTimeout(() => location.assign(destination.href), 500);
+  });
+  addEventListener('pageshow', () => { navigating = false; curtain.classList.remove('is-visible'); });
 }

@@ -18,3 +18,13 @@ Compared the live https://www.designfever.com/ in headless Chrome at 1440×900 a
 Interaction additions include keyboard project switching, an autoplay pause control, focus containment in the open mobile menu, hidden-slide inert states, compact navigation while scrolling inner pages, and reduced-motion support. These make the reference behavior usable without a mouse; they are not a claim that every original animation is identical.
 
 Verified widths: 320, 390, 700, 767, 768, 1024, 1440. All have document scrollWidth equal to viewport width. Confirmed both project routes, menu-to-contact navigation, single contact form, Notefolio links, autoplay, pause, and reduced motion. Additional screenshots inspected at 568×320 for scrollable landscape navigation. These are browser viewport checks, not physical-device tests.
+
+## Subpage follow-up — 2026-12-03
+
+Measured About's first feature at x=720,y=200,w=720,h=291 and 75px feature gaps. Rebuilt UNIT with the same feature stack, left-hand animated graphic, square-wave decoration, large red values and project-brand grid. Values describe the two showcased projects, three disciplines, one unit and four process stages; no reference client counts, awards, company age or headcount are copied.
+
+Contact has the reference's half-width info column at x=720 with a 30px heading at y=200. Inquiry opens a full-width red band with the form on the right. Optional name, organization and phone are included in the existing inbox message, and the privacy description reflects those fields. The original office map region becomes an abstract UNIT visual because no UNIT office address has been supplied.
+
+Work now uses the reference's dark hover overlay, centered repeating project title and 1.1 image scale. Internal page links use a black/red curtain transition; reduced-motion skips it.
+
+Confirmed the reference desktop homepage presents only one project at a time; wheel scroll reaches just a 69px legal strip. UNIT now keeps that strip inside the viewport so the desktop landing cannot scroll vertically. A narrow desktop pane also retains the slideshow, while small touch viewports retain the original vertical square-tile mobile feed.
