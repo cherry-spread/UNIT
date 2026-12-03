@@ -1,18 +1,24 @@
 const menuButton = document.querySelector('.menu-toggle');
 const navigation = document.querySelector('#navigation');
 
+function setBackgroundInert(inert) {
+  document.querySelectorAll('main, footer').forEach(element => { element.inert = inert; });
+}
+
 function closeMenu() {
+  setBackgroundInert(false);
   menuButton.setAttribute('aria-expanded', 'false');
-  menuButton.setAttribute('aria-label', '메뉴 열기');
   menuButton.setAttribute('aria-label', '메뉴 열기');
 }
 
 menuButton.addEventListener('click', () => {
   const expanded = menuButton.getAttribute('aria-expanded') === 'true';
   menuButton.setAttribute('aria-expanded', String(!expanded));
-  menuButton.setAttribute('aria-label', expanded ? '메뉴 열기' : '메뉴 닫기');
+  setBackgroundInert(!expanded);
   menuButton.setAttribute('aria-label', expanded ? '메뉴 열기' : '메뉴 닫기');
 });
+
+matchMedia('(max-width: 700px)').addEventListener('change', closeMenu);
 
 navigation.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
 document.addEventListener('keydown', event => {
@@ -22,16 +28,21 @@ document.addEventListener('keydown', event => {
   }
 });
 
-document.querySelectorAll('[data-dialog]').forEach(trigger => {
-  const dialog = document.getElementById(trigger.dataset.dialog);
-  trigger.addEventListener('click', event => {
-    event.preventDefault();
-    dialog.showModal();
+document.querySelectorAll('dialog').forEach(dialog => {
+  let opener;
+  document.querySelectorAll('[data-dialog="' + dialog.id + '"]').forEach(trigger => {
+    trigger.addEventListener('click', event => {
+      event.preventDefault();
+      closeMenu();
+      opener = trigger;
+      if (trigger.dataset.inquiryProject) dialog.querySelector('[name=project]').value = trigger.dataset.inquiryProject;
+      dialog.showModal();
+    });
   });
   dialog.addEventListener('click', event => {
     if (event.target === dialog) dialog.close();
   });
-  dialog.addEventListener('close', () => trigger.focus({ preventScroll: true }));
+  dialog.addEventListener('close', () => opener?.focus({ preventScroll: true }));
 });
 
 const form = document.querySelector('#inquiry-form');
@@ -78,33 +89,49 @@ form.addEventListener('submit', async event => {
   }
 });
 
-if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  const observer = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.classList.remove('is-waiting');
-        observer.unobserve(entry.target);
-      }
-    });
-  }, { threshold: 0.08 });
-  document.querySelectorAll('.reveal').forEach(element => {
-    element.classList.add('is-waiting');
-    observer.observe(element);
-  });
-}
 
-// Reveal content once as it enters view. Reduced-motion users see it immediately.
-if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  const observer = new IntersectionObserver(entries => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.classList.remove('is-waiting');
-        observer.unobserve(entry.target);
-      }
+const slides = [...document.querySelectorAll('.slide')];
+if (slides.length) {
+  let current = 0;
+  let lastWheel = 0;
+  let touchStart;
+
+  function showSlide(index) {
+    const previous = slides[current];
+    current = (index + slides.length) % slides.length;
+    // Focus remains on the controls unless a project link had focus.
+    const focusWasInSlide = previous.contains(document.activeElement);
+    slides.forEach((slide, slideIndex) => {
+      const active = slideIndex === current;
+      slide.classList.toggle('is-active', active);
+      slide.inert = !active;
     });
-  }, { threshold: 0.08 });
-  document.querySelectorAll('.reveal').forEach(element => {
-    element.classList.add('is-waiting');
-    observer.observe(element);
+    document.querySelector('#current-slide').textContent = String(current + 1).padStart(2, '0');
+    if (focusWasInSlide) slides[current].querySelector('a').focus({ preventScroll: true });
+  }
+
+  document.querySelector('.prev-slide').addEventListener('click', () => showSlide(current - 1));
+  document.querySelector('.next-slide').addEventListener('click', () => showSlide(current + 1));
+  const showcase = document.querySelector('.showcase');
+  showcase.addEventListener('keydown', event => {
+    if (document.querySelector('dialog[open]')) return;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      event.preventDefault();
+      showSlide(current + (event.key === 'ArrowRight' ? 1 : -1));
+    }
   });
+  showcase.addEventListener('wheel', event => {
+    if (document.querySelector('dialog[open]') || Math.abs(event.deltaY) < 30 || Date.now() - lastWheel < 1000) return;
+    lastWheel = Date.now();
+    showSlide(current + (event.deltaY > 0 ? 1 : -1));
+  }, { passive: true });
+  showcase.addEventListener('touchstart', event => {
+    touchStart = event.touches.length === 1 ? event.touches[0].clientX : undefined;
+  }, { passive: true });
+  showcase.addEventListener('touchend', event => {
+    if (touchStart === undefined) return;
+    const distance = event.changedTouches[0].clientX - touchStart;
+    touchStart = undefined;
+    if (Math.abs(distance) > 65) showSlide(current + (distance < 0 ? 1 : -1));
+  }, { passive: true });
 }
