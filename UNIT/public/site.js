@@ -7,6 +7,7 @@ function setBackgroundInert(inert) {
 
 function closeMenu() {
   setBackgroundInert(false);
+  navigation.inert = matchMedia('(max-width: 767px)').matches;
   menuButton.setAttribute('aria-expanded', 'false');
   menuButton.setAttribute('aria-label', '메뉴 열기');
 }
@@ -15,10 +16,11 @@ menuButton.addEventListener('click', () => {
   const expanded = menuButton.getAttribute('aria-expanded') === 'true';
   menuButton.setAttribute('aria-expanded', String(!expanded));
   setBackgroundInert(!expanded);
+  navigation.inert = expanded;
   menuButton.setAttribute('aria-label', expanded ? '메뉴 열기' : '메뉴 닫기');
 });
 
-matchMedia('(max-width: 700px)').addEventListener('change', closeMenu);
+matchMedia('(max-width: 767px)').addEventListener('change', closeMenu);
 
 navigation.querySelectorAll('a').forEach(link => link.addEventListener('click', closeMenu));
 document.addEventListener('keydown', event => {
@@ -26,6 +28,38 @@ document.addEventListener('keydown', event => {
     closeMenu();
     menuButton.focus();
   }
+});
+
+// A closed off-canvas menu must stay out of the keyboard tab order.
+closeMenu();
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Tab' || menuButton.getAttribute('aria-expanded') !== 'true') return;
+  const links = [menuButton, ...navigation.querySelectorAll('a')];
+  const first = links[0], last = links.at(-1);
+  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+});
+const header = document.querySelector('.header');
+let scrollScheduled = false;
+addEventListener('scroll', () => {
+  if (scrollScheduled) return;
+  scrollScheduled = true;
+  requestAnimationFrame(() => {
+    header.classList.toggle('is-compact', scrollY > 140);
+    scrollScheduled = false;
+  });
+}, { passive:true });
+navigation.querySelectorAll(':scope > a:not([class])').forEach(link => {
+  const label = document.createElement('span');
+  label.className = 'nav-label';
+  label.textContent = link.textContent;
+  const copy = document.createElement('span');
+  copy.setAttribute('aria-hidden', 'true');
+  copy.textContent = link.textContent;
+  copy.style.cssText = 'position:absolute;left:calc(100% + 15px);top:0;white-space:nowrap';
+  label.style.position = 'relative';
+  label.append(copy);
+  link.replaceChildren(label);
 });
 
 document.querySelectorAll('dialog').forEach(dialog => {
@@ -92,46 +126,90 @@ form.addEventListener('submit', async event => {
 
 const slides = [...document.querySelectorAll('.slide')];
 if (slides.length) {
+  const desktop = matchMedia('(min-width:768px)');
+  const reducedMotion = matchMedia('(prefers-reduced-motion:reduce)');
+  const showcase = document.querySelector('.showcase');
+  const pauseButton = document.querySelector('.pause-slides');
   let current = 0;
-  let lastWheel = 0;
+  let timer;
+  let paused = reducedMotion.matches;
   let touchStart;
 
-  function showSlide(index) {
-    const previous = slides[current];
-    current = (index + slides.length) % slides.length;
-    // Focus remains on the controls unless a project link had focus.
-    const focusWasInSlide = previous.contains(document.activeElement);
-    slides.forEach((slide, slideIndex) => {
-      const active = slideIndex === current;
-      slide.classList.toggle('is-active', active);
-      slide.inert = !active;
+  function syncSlides() {
+    slides.forEach((slide, index) => {
+      slide.classList.toggle('is-active', index === current);
+      // The reference shows all project tiles in the mobile vertical feed.
+      slide.inert = desktop.matches && index !== current;
     });
     document.querySelector('#current-slide').textContent = String(current + 1).padStart(2, '0');
-    if (focusWasInSlide) slides[current].querySelector('a').focus({ preventScroll: true });
   }
-
+  function schedule() {
+    clearTimeout(timer);
+    if (paused || !desktop.matches || document.hidden || reducedMotion.matches ||
+        showcase.matches(':focus-within') || document.querySelector('dialog[open]') ||
+        menuButton.getAttribute('aria-expanded') === 'true') return;
+    timer = setTimeout(() => showSlide(current + 1), 10000);
+  }
+  function showSlide(index) {
+    const focusWasInSlide = slides[current].contains(document.activeElement);
+    current = (index + slides.length) % slides.length;
+    syncSlides();
+    if (focusWasInSlide) slides[current].querySelector('a').focus({ preventScroll:true });
+    schedule();
+  }
+  function updatePlayback() {
+    pauseButton.setAttribute('aria-pressed', String(paused));
+    pauseButton.setAttribute('aria-label', paused ? '자동 전환 재생' : '자동 전환 일시정지');
+    pauseButton.textContent = paused ? '▷' : 'Ⅱ';
+    schedule();
+  }
   document.querySelector('.prev-slide').addEventListener('click', () => showSlide(current - 1));
   document.querySelector('.next-slide').addEventListener('click', () => showSlide(current + 1));
-  const showcase = document.querySelector('.showcase');
+  pauseButton.addEventListener('click', () => { paused = !paused; updatePlayback(); });
+  desktop.addEventListener('change', () => { syncSlides(); schedule(); });
+  reducedMotion.addEventListener('change', () => { paused = reducedMotion.matches; updatePlayback(); });
+  document.addEventListener('visibilitychange', schedule);
+  showcase.addEventListener('focusin', () => clearTimeout(timer));
+  showcase.addEventListener('focusout', () => requestAnimationFrame(schedule));
+  document.querySelectorAll('dialog').forEach(dialog => {
+    new MutationObserver(schedule).observe(dialog, { attributes:true, attributeFilter:['open'] });
+  });
   showcase.addEventListener('keydown', event => {
-    if (document.querySelector('dialog[open]')) return;
+    if (!desktop.matches || document.querySelector('dialog[open]')) return;
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       event.preventDefault();
       showSlide(current + (event.key === 'ArrowRight' ? 1 : -1));
     }
   });
-  showcase.addEventListener('wheel', event => {
-    if (document.querySelector('dialog[open]') || Math.abs(event.deltaY) < 30 || Date.now() - lastWheel < 1000) return;
-    lastWheel = Date.now();
-    showSlide(current + (event.deltaY > 0 ? 1 : -1));
-  }, { passive: true });
+  // Touch laptops can swipe; phones retain native vertical scrolling.
   showcase.addEventListener('touchstart', event => {
-    touchStart = event.touches.length === 1 ? event.touches[0].clientX : undefined;
-  }, { passive: true });
+    touchStart = desktop.matches && event.touches.length === 1
+      ? { x:event.touches[0].clientX, y:event.touches[0].clientY } : undefined;
+  }, { passive:true });
   showcase.addEventListener('touchend', event => {
-    if (touchStart === undefined) return;
-    const distance = event.changedTouches[0].clientX - touchStart;
+    if (!touchStart) return;
+    const dx = event.changedTouches[0].clientX - touchStart.x;
+    const dy = event.changedTouches[0].clientY - touchStart.y;
     touchStart = undefined;
-    if (Math.abs(distance) > 65) showSlide(current + (distance < 0 ? 1 : -1));
-  }, { passive: true });
+    if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy)) showSlide(current + (dx < 0 ? 1 : -1));
+  }, { passive:true });
+  syncSlides();
+  updatePlayback();
+}
+
+if (matchMedia('(hover:hover) and (pointer:fine)').matches && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+  const ring = document.createElement('span');
+  ring.className = 'pointer-ring';
+  ring.setAttribute('aria-hidden', 'true');
+  document.body.append(ring);
+  let pointerFrame;
+  document.addEventListener('pointermove', event => {
+    cancelAnimationFrame(pointerFrame);
+    pointerFrame = requestAnimationFrame(() => {
+      ring.style.transform = `translate(${event.clientX}px,${event.clientY}px)`;
+      ring.style.opacity = '1';
+      ring.classList.toggle('is-over', !!event.target.closest('a,button'));
+    });
+  }, { passive:true });
+  document.addEventListener('pointerout', event => { if (!event.relatedTarget) ring.style.opacity = '0'; });
 }
