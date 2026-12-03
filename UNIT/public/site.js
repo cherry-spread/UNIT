@@ -141,29 +141,52 @@ if (slides.length) {
   const pauseButton = document.querySelector('.pause-slides');
   let current = 0;
   let timer;
+  let transitionTimer;
+  let transitioning = false;
   let paused = reducedMotion.matches;
   let touchStart;
 
+  function projectHasFocus() {
+    return slides.some(slide => slide.contains(document.activeElement));
+  }
   function syncSlides() {
     slides.forEach((slide, index) => {
       slide.classList.toggle('is-active', index === current);
-      // The reference shows all project tiles in the mobile vertical feed.
       slide.inert = desktop.matches && index !== current;
     });
     document.querySelector('#current-slide').textContent = String(current + 1).padStart(2, '0');
   }
   function schedule() {
     clearTimeout(timer);
-    if (paused || !desktop.matches || document.hidden || reducedMotion.matches ||
-        showcase.matches(':focus-within') || document.querySelector('dialog[open]') ||
-        menuButton.getAttribute('aria-expanded') === 'true') return;
-    timer = setTimeout(() => showSlide(current + 1), 10000);
+    showcase.classList.remove('is-playing');
+    if (paused || !desktop.matches || document.hidden || projectHasFocus() ||
+        document.querySelector('dialog[open]') || menuButton.getAttribute('aria-expanded') === 'true') return;
+    // Arrow/pause controls retain focus after a mouse click. They must not stop autoplay.
+    void showcase.offsetWidth;
+    showcase.classList.add('is-playing');
+    timer = setTimeout(() => showSlide(current + 1), 7000);
+  }
+  function clearTransition() {
+    clearTimeout(transitionTimer);
+    transitioning = false;
+    slides.forEach(slide => slide.classList.remove('is-entering', 'is-leaving', 'is-reverse'));
   }
   function showSlide(index) {
-    const focusWasInSlide = slides[current].contains(document.activeElement);
+    if (transitioning) return;
+    const previous = slides[current];
+    const hadFocus = previous.contains(document.activeElement);
+    const reverse = index < current;
     current = (index + slides.length) % slides.length;
     syncSlides();
-    if (focusWasInSlide) slides[current].querySelector('a').focus({ preventScroll:true });
+    if (desktop.matches && !reducedMotion.matches) {
+      transitioning = true;
+      previous.classList.add('is-leaving');
+      slides[current].classList.add('is-entering');
+      previous.classList.toggle('is-reverse', reverse);
+      slides[current].classList.toggle('is-reverse', reverse);
+      transitionTimer = setTimeout(clearTransition, 1500);
+    }
+    if (hadFocus) slides[current].querySelector('a').focus({ preventScroll:true });
     schedule();
   }
   function updatePlayback() {
@@ -175,11 +198,12 @@ if (slides.length) {
   document.querySelector('.prev-slide').addEventListener('click', () => showSlide(current - 1));
   document.querySelector('.next-slide').addEventListener('click', () => showSlide(current + 1));
   pauseButton.addEventListener('click', () => { paused = !paused; updatePlayback(); });
-  desktop.addEventListener('change', () => { syncSlides(); schedule(); });
-  reducedMotion.addEventListener('change', () => { paused = reducedMotion.matches; updatePlayback(); });
+  desktop.addEventListener('change', () => { clearTransition(); syncSlides(); schedule(); });
+  reducedMotion.addEventListener('change', () => { clearTransition(); paused = reducedMotion.matches; updatePlayback(); });
   document.addEventListener('visibilitychange', schedule);
-  showcase.addEventListener('focusin', () => clearTimeout(timer));
+  showcase.addEventListener('focusin', schedule);
   showcase.addEventListener('focusout', () => requestAnimationFrame(schedule));
+  new MutationObserver(schedule).observe(menuButton, { attributes:true, attributeFilter:['aria-expanded'] });
   document.querySelectorAll('dialog').forEach(dialog => {
     new MutationObserver(schedule).observe(dialog, { attributes:true, attributeFilter:['open'] });
   });
@@ -190,7 +214,6 @@ if (slides.length) {
       showSlide(current + (event.key === 'ArrowRight' ? 1 : -1));
     }
   });
-  // Touch laptops can swipe; phones retain native vertical scrolling.
   showcase.addEventListener('touchstart', event => {
     touchStart = desktop.matches && event.touches.length === 1
       ? { x:event.touches[0].clientX, y:event.touches[0].clientY } : undefined;
