@@ -245,3 +245,20 @@
  .home .actual-forduck .forduck-screen { width:min(18vw,260px); top:23%; }
  .home .actual-forduck .screen-language { top:28%; }
 }
+/* Full-bleed project screens: no device, browser chrome or staged mockup. */
+.project-art.project-fullbleed { display:block; margin:0; border:0; border-radius:0; box-shadow:none; background:#fff; overflow:hidden; }
+.project-fullbleed .project-cover { display:block; width:100%; height:100%; max-width:none; object-fit:cover; object-position:center top; filter:none; transform:none; border:0; border-radius:0; }
+.home .stage-art .project-fullbleed { width:100%; height:100%; margin:0; border-radius:0; box-shadow:none; animation:none; }
+.home .project-fullbleed .project-cover { object-fit:cover; }
+.home .forduck-cover .project-cover,.work-image .forduck-cover .project-cover { object-position:center 39%; }
+.home .stage::after { background:linear-gradient(180deg,#000a 0%,#0003 22%,transparent 40%,transparent 70%,#000b 100%); }
+.detail-image:has(.project-fullbleed) { width:100%; max-width:none; }
+.detail-image .project-fullbleed { aspect-ratio:16/9; }
+.detail-image .forduck-cover .project-cover { object-position:center 39%; }
+.forduck-screen-gallery img { border:0; border-radius:0; }
+@media(max-width:767px) {
+ .home .project-fullbleed .project-cover { object-position:center top; }
+ .home .forduck-cover .project-cover,.work-image .forduck-cover .project-cover { object-position:center 36%; }
+ .detail-image .project-fullbleed { aspect-ratio:1; }
+ .detail-image .forduck-cover .project-cover { object-position:center 36%; }
+}
